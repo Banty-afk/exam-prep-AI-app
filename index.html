@@ -1,0 +1,1669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ExamPrep AI - Smart Question Generator</title>
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system,
+                BlinkMacSystemFont, "Segoe UI", sans-serif;
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.78);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+        }
+
+        .dark .glass {
+            background: rgba(15, 23, 42, 0.78);
+        }
+
+        .gradient-text {
+            background: linear-gradient(90deg, #4f46e5, #7c3aed, #2563eb);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .question-card {
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .question-card:hover {
+            transform: translateY(-2px);
+        }
+
+        .option-btn {
+            transition: all 0.2s ease;
+        }
+
+        .option-btn:not(:disabled):hover {
+            transform: translateX(4px);
+        }
+
+        .correct-option {
+            border-color: #22c55e !important;
+            background-color: #f0fdf4 !important;
+            color: #166534 !important;
+        }
+
+        .dark .correct-option {
+            background-color: rgba(34, 197, 94, 0.12) !important;
+            color: #86efac !important;
+        }
+
+        .wrong-option {
+            border-color: #ef4444 !important;
+            background-color: #fef2f2 !important;
+            color: #991b1b !important;
+        }
+
+        .dark .wrong-option {
+            background-color: rgba(239, 68, 68, 0.12) !important;
+            color: #fca5a5 !important;
+        }
+
+        .feedback {
+            animation: fadeIn 0.25s ease;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(-5px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .loading-dots span {
+            animation: blink 1.4s infinite both;
+        }
+
+        .loading-dots span:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .loading-dots span:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+
+        @keyframes blink {
+            0%, 80%, 100% {
+                opacity: 0.25;
+            }
+
+            40% {
+                opacity: 1;
+            }
+        }
+
+        textarea {
+            resize: vertical;
+        }
+
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+
+            body {
+                background: white !important;
+            }
+
+            .question-card {
+                break-inside: avoid;
+                box-shadow: none !important;
+                border: 1px solid #ddd !important;
+                margin-bottom: 20px;
+            }
+
+            #resultsSection {
+                display: block !important;
+            }
+
+            .print-answer {
+                display: block !important;
+            }
+        }
+
+        .print-answer {
+            display: none;
+        }
+    </style>
+</head>
+
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen">
+
+    <!-- NAVBAR -->
+    <header class="sticky top-0 z-50 border-b border-slate-200 dark:border-slate-800 glass no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="h-16 flex items-center justify-between">
+
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg">
+                        <span class="text-white text-xl font-bold">E</span>
+                    </div>
+
+                    <div>
+                        <h1 class="font-bold text-lg leading-tight">
+                            ExamPrep <span class="gradient-text">AI</span>
+                        </h1>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">
+                            Smart Exam Preparation
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+
+                    <div class="hidden sm:flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400 mr-3">
+                        <span class="w-2 h-2 bg-green-500 rounded-full"></span>
+                        Ready
+                    </div>
+
+                    <button
+                        id="themeBtn"
+                        onclick="toggleTheme()"
+                        class="w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center transition"
+                        title="Toggle theme">
+                        <span id="themeIcon">🌙</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+
+    <!-- MAIN -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+        <!-- HERO -->
+        <section class="mb-8">
+            <div class="grid lg:grid-cols-3 gap-6">
+
+                <div class="lg:col-span-2">
+                    <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 via-purple-600 to-blue-600 p-7 sm:p-10 text-white shadow-xl">
+
+                        <div class="absolute -right-20 -top-20 w-64 h-64 bg-white/10 rounded-full"></div>
+                        <div class="absolute -left-20 -bottom-32 w-80 h-80 bg-white/5 rounded-full"></div>
+
+                        <div class="relative">
+                            <span class="inline-flex items-center gap-2 bg-white/15 border border-white/20 rounded-full px-3 py-1 text-sm mb-5">
+                                ✨ AI-Powered Study Assistant
+                            </span>
+
+                            <h2 class="text-3xl sm:text-4xl font-bold mb-3">
+                                Prepare Smarter.<br>
+                                <span class="text-indigo-100">Score Better.</span>
+                            </h2>
+
+                            <p class="text-indigo-100 max-w-xl leading-relaxed">
+                                Turn your study notes or any topic into practice questions,
+                                instant answers, and useful explanations.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+
+                <!-- STATS -->
+                <div class="grid grid-cols-2 lg:grid-cols-1 gap-4">
+
+                    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-slate-500 dark:text-slate-400">
+                                    Questions Generated
+                                </p>
+                                <p id="totalQuestions" class="text-3xl font-bold mt-1">
+                                    0
+                                </p>
+                            </div>
+
+                            <div class="w-11 h-11 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 flex items-center justify-center text-xl">
+                                📝
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-slate-500 dark:text-slate-400">
+                                    Correct Answers
+                                </p>
+                                <p id="correctAnswers" class="text-3xl font-bold mt-1">
+                                    0
+                                </p>
+                            </div>
+
+                            <div class="w-11 h-11 rounded-xl bg-green-50 dark:bg-green-500/10 flex items-center justify-center text-xl">
+                                🎯
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+
+        <!-- GENERATOR -->
+        <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-sm overflow-hidden no-print">
+
+            <div class="px-6 py-5 border-b border-slate-200 dark:border-slate-800">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 flex items-center justify-center">
+                        ⚡
+                    </div>
+
+                    <div>
+                        <h3 class="font-bold text-lg">Question Generator</h3>
+                        <p class="text-sm text-slate-500 dark:text-slate-400">
+                            Enter your study material and customize your practice set.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+
+            <div class="p-6">
+
+                <!-- NOTES -->
+                <div class="mb-6">
+                    <label class="block text-sm font-semibold mb-2">
+                        Study Notes / Topic
+                    </label>
+
+                    <textarea
+                        id="studyInput"
+                        rows="6"
+                        placeholder="Paste your study notes here or simply enter a topic, e.g. 'Database Management System'..."
+                        class="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-4 outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition text-sm leading-relaxed"></textarea>
+
+                    <div class="flex justify-between mt-2 text-xs text-slate-400">
+                        <span>Tip: More detailed notes can produce better questions.</span>
+                        <span id="charCount">0 characters</span>
+                    </div>
+                </div>
+
+
+                <!-- OPTIONS -->
+                <div class="grid md:grid-cols-2 gap-5 mb-6">
+
+                    <div>
+                        <label class="block text-sm font-semibold mb-2">
+                            Question Type
+                        </label>
+
+                        <select
+                            id="questionType"
+                            class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-4 py-3 outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="mcq">Multiple Choice Questions (MCQs)</option>
+                            <option value="short">Short Questions</option>
+                            <option value="long">Long Questions</option>
+                        </select>
+                    </div>
+
+
+                    <div>
+                        <label class="block text-sm font-semibold mb-2">
+                            Difficulty Level
+                        </label>
+
+                        <select
+                            id="difficulty"
+                            class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-4 py-3 outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="easy">Easy</option>
+                            <option value="medium" selected>Medium</option>
+                            <option value="hard">Hard</option>
+                        </select>
+                    </div>
+
+                </div>
+
+
+                <!-- NUMBER -->
+                <div class="mb-6">
+                    <label class="block text-sm font-semibold mb-2">
+                        Number of Questions
+                    </label>
+
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="setQuestionCount(5)" class="count-btn px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-indigo-500 hover:text-indigo-600 transition">
+                            5
+                        </button>
+
+                        <button onclick="setQuestionCount(10)" class="count-btn active-count px-4 py-2 rounded-lg border border-indigo-500 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 transition">
+                            10
+                        </button>
+
+                        <button onclick="setQuestionCount(15)" class="count-btn px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-indigo-500 hover:text-indigo-600 transition">
+                            15
+                        </button>
+                    </div>
+                </div>
+
+
+                <!-- GENERATE BUTTON -->
+                <button
+                    id="generateBtn"
+                    onclick="generateQuestions()"
+                    class="w-full py-4 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-semibold shadow-lg shadow-indigo-500/20 transition flex items-center justify-center gap-2">
+
+                    <span id="generateIcon">✨</span>
+                    <span id="generateText">Generate Questions</span>
+                </button>
+
+            </div>
+        </section>
+
+
+        <!-- RESULTS -->
+        <section id="resultsSection" class="mt-8 hidden">
+
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5 no-print">
+
+                <div>
+                    <h2 class="text-2xl font-bold">
+                        Your Practice Questions
+                    </h2>
+
+                    <p id="resultInfo" class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                        Generated questions
+                    </p>
+                </div>
+
+                <div class="flex gap-2">
+
+                    <button
+                        onclick="copyAll()"
+                        class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 font-medium text-sm transition">
+                        📋 Copy All
+                    </button>
+
+                    <button
+                        onclick="window.print()"
+                        class="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90 font-medium text-sm transition">
+                        🖨️ Print / PDF
+                    </button>
+
+                </div>
+            </div>
+
+
+            <!-- SCORE -->
+            <div
+                id="scorePanel"
+                class="hidden mb-6 rounded-2xl border border-indigo-200 dark:border-indigo-900/50 bg-indigo-50 dark:bg-indigo-500/10 p-5">
+
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+
+                    <div>
+                        <p class="text-sm text-indigo-600 dark:text-indigo-400 font-semibold">
+                            Practice Progress
+                        </p>
+
+                        <p id="scoreText" class="text-2xl font-bold mt-1">
+                            0 / 0 correct
+                        </p>
+                    </div>
+
+                    <div class="w-full sm:w-64">
+                        <div class="h-2 bg-indigo-100 dark:bg-indigo-950 rounded-full overflow-hidden">
+                            <div
+                                id="scoreBar"
+                                class="h-full bg-indigo-600 rounded-full transition-all duration-500"
+                                style="width:0%">
+                            </div>
+                        </div>
+
+                        <p id="scorePercentage" class="text-xs text-right mt-1 text-slate-500">
+                            0%
+                        </p>
+                    </div>
+
+                </div>
+            </div>
+
+
+            <!-- QUESTION CONTAINER -->
+            <div id="questionsContainer" class="space-y-5"></div>
+
+        </section>
+
+
+        <!-- EMPTY STATE -->
+        <section id="emptyState" class="mt-8">
+            <div class="text-center py-14 px-6 rounded-3xl border border-dashed border-slate-300 dark:border-slate-700">
+
+                <div class="w-16 h-16 mx-auto rounded-2xl bg-slate-100 dark:bg-slate-900 flex items-center justify-center text-3xl mb-4">
+                    📚
+                </div>
+
+                <h3 class="font-semibold text-lg">
+                    Your questions will appear here
+                </h3>
+
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-2 max-w-md mx-auto">
+                    Enter a topic or paste your notes above and click
+                    <strong>Generate Questions</strong> to start practicing.
+                </p>
+
+            </div>
+        </section>
+
+    </main>
+
+
+    <!-- FOOTER -->
+    <footer class="border-t border-slate-200 dark:border-slate-800 mt-12 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
+
+                <p class="text-sm text-slate-500 dark:text-slate-400">
+                    © 2026 ExamPrep AI. Built for smarter learning.
+                </p>
+
+                <div class="flex items-center gap-4 text-sm text-slate-500 dark:text-slate-400">
+                    <span>Study</span>
+                    <span>•</span>
+                    <span>Practice</span>
+                    <span>•</span>
+                    <span>Improve</span>
+                </div>
+
+            </div>
+        </div>
+    </footer>
+
+
+    <!-- JAVASCRIPT -->
+    <script>
+
+        /* ================================
+           GLOBAL VARIABLES
+        ================================= */
+
+        let questionCount = 10;
+        let generatedQuestions = [];
+        let correctCount = 0;
+
+
+        /* ================================
+           THEME
+        ================================= */
+
+        function toggleTheme() {
+
+            document.documentElement.classList.toggle("dark");
+
+            const isDark =
+                document.documentElement.classList.contains("dark");
+
+            localStorage.setItem("examPrepTheme", isDark ? "dark" : "light");
+
+            document.getElementById("themeIcon").textContent =
+                isDark ? "☀️" : "🌙";
+        }
+
+
+        function loadTheme() {
+
+            const savedTheme =
+                localStorage.getItem("examPrepTheme");
+
+            if (savedTheme === "dark") {
+
+                document.documentElement.classList.add("dark");
+
+                document.getElementById("themeIcon").textContent = "☀️";
+
+            } else {
+
+                document.getElementById("themeIcon").textContent = "🌙";
+
+            }
+        }
+
+
+        /* ================================
+           QUESTION COUNT
+        ================================= */
+
+        function setQuestionCount(count) {
+
+            questionCount = count;
+
+            document.querySelectorAll(".count-btn").forEach(btn => {
+
+                btn.classList.remove(
+                    "active-count",
+                    "border-indigo-500",
+                    "bg-indigo-50",
+                    "text-indigo-600"
+                );
+
+                btn.classList.add("border-slate-200");
+
+            });
+
+            event.target.classList.add(
+                "active-count",
+                "border-indigo-500",
+                "bg-indigo-50",
+                "text-indigo-600"
+            );
+        }
+
+
+        /* ================================
+           CHARACTER COUNTER
+        ================================= */
+
+        document.getElementById("studyInput")
+            .addEventListener("input", function () {
+
+                document.getElementById("charCount")
+                    .textContent =
+                    this.value.length + " characters";
+            });
+
+
+        /* ================================
+           TOPIC DETECTION
+        ================================= */
+
+        function getTopic() {
+
+            const input =
+                document.getElementById("studyInput").value.trim();
+
+            if (!input) {
+                return "General Knowledge";
+            }
+
+            if (input.length > 100) {
+
+                const firstSentence =
+                    input.split(/[.!?\n]/)[0];
+
+                return firstSentence.substring(0, 60);
+            }
+
+            return input;
+        }
+
+
+        /* ================================
+           GENERATE QUESTIONS
+        ================================= */
+
+        function generateQuestions() {
+
+            const input =
+                document.getElementById("studyInput").value.trim();
+
+            const type =
+                document.getElementById("questionType").value;
+
+            const difficulty =
+                document.getElementById("difficulty").value;
+
+            if (!input) {
+
+                alert(
+                    "Please enter a topic or paste your study notes first."
+                );
+
+                document.getElementById("studyInput").focus();
+
+                return;
+            }
+
+
+            const btn =
+                document.getElementById("generateBtn");
+
+            const icon =
+                document.getElementById("generateIcon");
+
+            const text =
+                document.getElementById("generateText");
+
+
+            btn.disabled = true;
+
+            icon.textContent = "⏳";
+
+            text.textContent = "Generating Questions...";
+
+
+            setTimeout(() => {
+
+                generatedQuestions =
+                    createQuestions(
+                        input,
+                        type,
+                        difficulty,
+                        questionCount
+                    );
+
+                correctCount = 0;
+
+                renderQuestions(
+                    generatedQuestions,
+                    type,
+                    difficulty
+                );
+
+                updateStats();
+
+                btn.disabled = false;
+
+                icon.textContent = "✨";
+
+                text.textContent = "Generate Questions";
+
+            }, 900);
+        }
+
+
+        /* ================================
+           QUESTION DATABASE / GENERATOR
+        ================================= */
+
+        function createQuestions(
+            input,
+            type,
+            difficulty,
+            count
+        ) {
+
+            const topic = getTopic();
+
+            const templates = {
+
+                mcq: [
+
+                    {
+                        q: `Which statement best describes ${topic}?`,
+                        options: [
+                            `${topic} is a concept used to solve or understand a specific problem.`,
+                            `${topic} is only used for entertainment purposes.`,
+                            `${topic} cannot be applied in real-world situations.`,
+                            `${topic} has no relationship with technology or education.`
+                        ],
+                        answer: 0,
+                        explanation:
+                            `${topic} is generally studied as a concept, method, technology, or subject area that can be applied to understand or solve problems.`
+                    },
+
+                    {
+                        q: `What is the main purpose of studying ${topic}?`,
+                        options: [
+                            `To understand its principles and practical applications.`,
+                            `To avoid learning its fundamental concepts.`,
+                            `To remove the need for problem solving.`,
+                            `To make every problem more complicated.`
+                        ],
+                        answer: 0,
+                        explanation:
+                            `The main purpose of studying a topic is to understand its concepts, principles, applications, and limitations.`
+                    },
+
+                    {
+                        q: `Which of the following is most closely associated with ${topic}?`,
+                        options: [
+                            `Its fundamental concepts and practical applications`,
+                            `Only physical exercise`,
+                            `Only entertainment`,
+                            `None of the above`
+                        ],
+                        answer: 0,
+                        explanation:
+                            `Fundamental concepts and practical applications are important parts of understanding any academic or technical topic.`
+                    },
+
+                    {
+                        q: `At which level should a student first understand ${topic}?`,
+                        options: [
+                            `Basic concepts and terminology`,
+                            `Only advanced research`,
+                            `Only memorization`,
+                            `Without learning any concepts`
+                        ],
+                        answer: 0,
+                        explanation:
+                            `Students should first understand basic concepts and terminology before moving to advanced applications.`
+                    },
+
+                    {
+                        q: `Which approach is most useful when learning ${topic}?`,
+                        options: [
+                            `Understanding concepts and practicing examples`,
+                            `Memorizing everything without understanding`,
+                            `Skipping fundamental concepts`,
+                            `Studying without revision`
+                        ],
+                        answer: 0,
+                        explanation:
+                            `Conceptual understanding combined with examples and practice generally produces better learning outcomes.`
+                    },
+
+                    {
+                        q: `What can improve understanding of ${topic}?`,
+                        options: [
+                            `Regular practice and revision`,
+                            `Ignoring difficult concepts`,
+                            `Avoiding examples`,
+                            `Studying only once`
+                        ],
+                        answer: 0,
+                        explanation:
+                            `Regular practice and revision help reinforce concepts and improve long-term retention.`
+                    },
+
+                    {
+                        q: `Which factor is important when applying ${topic} in practice?`,
+                        options: [
+                            `Understanding the problem and selecting an appropriate method`,
+                            `Using random methods`,
+                            `Ignoring requirements`,
+                            `Avoiding analysis`
+                        ],
+                        answer: 0,
+                        explanation:
+                            `Practical application requires understanding the problem and selecting a suitable method or technique.`
+                    },
+
+                    {
+                        q: `Which statement about ${topic} is most appropriate?`,
+                        options: [
+                            `It should be understood through both theory and practical examples.`,
+                            `It can only be learned through memorization.`,
+                            `It has no practical relevance.`,
+                            `It does not require revision.`
+                        ],
+                        answer: 0,
+                        explanation:
+                            `Combining theoretical understanding with practical examples makes learning more effective.`
+                    },
+
+                    {
+                        q: `Why is ${topic} important for students?`,
+                        options: [
+                            `It develops conceptual knowledge and problem-solving ability.`,
+                            `It eliminates the need for practice.`,
+                            `It makes learning unnecessary.`,
+                            `It is useful only for examinations.`
+                        ],
+                        answer: 0,
+                        explanation:
+                            `Academic topics help students develop knowledge, reasoning skills, and problem-solving abilities.`
+                    },
+
+                    {
+                        q: `What should a student do after learning ${topic}?`,
+                        options: [
+                            `Revise the concepts and solve practice questions.`,
+                            `Immediately forget the concepts.`,
+                            `Avoid practical examples.`,
+                            `Stop studying related concepts.`
+                        ],
+                        answer: 0,
+                        explanation:
+                            `Revision and practice help students check their understanding and identify areas that need improvement.`
+                    }
+
+                ],
+
+
+                short: [
+
+                    {
+                        q: `What is ${topic}?`,
+                        answer:
+                            `${topic} is an important concept that can be understood through its definition, characteristics, applications, and examples.`,
+                        explanation:
+                            `A good short answer should begin with a clear definition and then mention the most important points.`
+                    },
+
+                    {
+                        q: `Explain the main purpose of ${topic}.`,
+                        answer:
+                            `The main purpose of ${topic} is to provide a systematic way of understanding or solving problems related to the subject.`,
+                        explanation:
+                            `The purpose explains why the concept is used and what problem it attempts to address.`
+                    },
+
+                    {
+                        q: `Mention two important features of ${topic}.`,
+                        answer:
+                            `Two important features are its systematic approach and its practical usefulness in solving subject-related problems.`,
+                        explanation:
+                            `Features describe the characteristics that distinguish a concept from other related concepts.`
+                    },
+
+                    {
+                        q: `Why is ${topic} important?`,
+                        answer:
+                            `${topic} is important because it improves conceptual understanding and can help students apply theoretical knowledge to practical situations.`,
+                        explanation:
+                            `Importance questions should focus on benefits, applications, and relevance.`
+                    },
+
+                    {
+                        q: `Give one practical application of ${topic}.`,
+                        answer:
+                            `A practical application of ${topic} is using its principles to analyze problems and develop suitable solutions.`,
+                        explanation:
+                            `Applications connect theoretical knowledge with real-world situations.`
+                    },
+
+                    {
+                        q: `What are the basic components of ${topic}?`,
+                        answer:
+                            `The basic components depend on the subject, but they generally include its concepts, principles, processes, and applications.`,
+                        explanation:
+                            `Components represent the major parts required to understand how a concept works.`
+                    },
+
+                    {
+                        q: `How can students learn ${topic} effectively?`,
+                        answer:
+                            `Students can learn ${topic} effectively by understanding the concepts, studying examples, practicing questions, and revising regularly.`,
+                        explanation:
+                            `Active learning and repeated practice improve understanding and retention.`
+                    },
+
+                    {
+                        q: `What is the role of examples in understanding ${topic}?`,
+                        answer:
+                            `Examples make theoretical concepts easier to understand by showing how the concepts can be applied in practical situations.`,
+                        explanation:
+                            `Examples help connect abstract ideas with practical scenarios.`
+                    },
+
+                    {
+                        q: `Write one advantage of ${topic}.`,
+                        answer:
+                            `One major advantage is that it provides a structured approach to understanding and solving problems.`,
+                        explanation:
+                            `Advantages explain the positive outcomes or benefits of using a particular concept.`
+                    },
+
+                    {
+                        q: `What should be considered when applying ${topic}?`,
+                        answer:
+                            `The problem requirements, available information, appropriate methods, and expected results should be considered.`,
+                        explanation:
+                            `Successful application depends on selecting an appropriate approach according to the problem.`
+                    }
+
+                ],
+
+
+                long: [
+
+                    {
+                        q: `Explain ${topic} in detail with its important concepts and applications.`,
+                        answer:
+                            `${topic} can be explained by first understanding its basic definition and purpose. The major concepts related to the topic should then be studied systematically. Its characteristics describe how it works, while its applications explain how the concept can be used in practical situations. Examples are useful because they connect theoretical knowledge with real-world problems. A complete understanding should also include the advantages, limitations, and relevant use cases.`,
+                        explanation:
+                            `For a long-answer question, organize the response using introduction, main concepts, applications, advantages or limitations, examples, and conclusion.`
+                    },
+
+                    {
+                        q: `Discuss the importance of ${topic} in the modern academic or technological environment.`,
+                        answer:
+                            `${topic} is important because modern education and technology require systematic methods for understanding and solving complex problems. Knowledge of the topic helps students develop conceptual understanding and practical problem-solving skills. It can also support further learning and professional applications. Its importance increases when students understand both the theoretical principles and their practical implementation.`,
+                        explanation:
+                            `A strong long answer should explain importance, practical relevance, benefits, and examples rather than only giving a definition.`
+                    },
+
+                    {
+                        q: `Describe the major features, benefits, and applications of ${topic}.`,
+                        answer:
+                            `The major features of ${topic} define its structure and working principles. Its benefits include better understanding, systematic problem solving, and practical usefulness. Applications depend on the specific field but generally involve using the underlying concepts to analyze situations and develop solutions. Students should also understand its limitations so that the topic can be applied appropriately.`,
+                        explanation:
+                            `This question tests whether the student can connect characteristics with benefits and practical applications.`
+                    },
+
+                    {
+                        q: `Explain how ${topic} can be applied to solve real-world problems.`,
+                        answer:
+                            `The application of ${topic} normally begins with identifying the problem and collecting the required information. The relevant concepts and methods are then selected and applied. The result is evaluated against the requirements of the problem. If necessary, the process is improved through testing, analysis, and revision. This approach converts theoretical knowledge into a practical solution.`,
+                        explanation:
+                            `For application-based answers, describe the process from problem identification to implementation and evaluation.`
+                    },
+
+                    {
+                        q: `Compare the theoretical and practical aspects of ${topic}.`,
+                        answer:
+                            `The theoretical aspect of ${topic} focuses on definitions, principles, models, and concepts. The practical aspect focuses on implementation, examples, problem solving, and real-world applications. Theory provides the foundation for understanding while practical work demonstrates how the concepts operate in real situations. Both aspects are necessary for complete learning.`,
+                        explanation:
+                            `Comparison questions should clearly separate the two sides and then explain their relationship.`
+                    },
+
+                    {
+                        q: `Discuss the advantages and limitations of ${topic}.`,
+                        answer:
+                            `${topic} provides several advantages such as structured learning, systematic problem solving, and practical usefulness. However, its effectiveness may depend on correct implementation, available resources, and the specific problem being addressed. Understanding both advantages and limitations helps students make better decisions about when and how to use the concept.`,
+                        explanation:
+                            `A balanced answer should mention both positive aspects and possible limitations.`
+                    },
+
+                    {
+                        q: `Explain the basic working or process involved in ${topic}.`,
+                        answer:
+                            `The basic process begins with understanding the requirements of the problem. Relevant input or information is collected and analyzed. Appropriate concepts or methods are selected and applied. The resulting output is then evaluated and improved if required. This step-by-step process helps ensure that the concept is used systematically.`,
+                        explanation:
+                            `Process questions are best answered in a logical sequence using clearly explained steps.`
+                    },
+
+                    {
+                        q: `Why should students understand both the concepts and applications of ${topic}?`,
+                        answer:
+                            `Understanding only theoretical concepts may not be sufficient because students also need to know how those concepts are used. Applications provide practical experience and help students identify suitable methods for solving problems. Therefore, combining theory with practical examples creates deeper understanding and improves examination as well as professional preparation.`,
+                        explanation:
+                            `The answer should connect conceptual knowledge with practical learning and problem-solving ability.`
+                    },
+
+                    {
+                        q: `Write a detailed note on ${topic} suitable for an examination answer.`,
+                        answer:
+                            `A detailed examination answer on ${topic} should start with an introduction and definition. It should then cover the major concepts, characteristics, working process, applications, advantages, limitations, and suitable examples. The answer should be organized using headings or paragraphs so that the examiner can easily identify the important points. Finally, a short conclusion should summarize the importance of the topic.`,
+                        explanation:
+                            `Structured answers are easier to read and usually communicate knowledge more effectively during examinations.`
+                    },
+
+                    {
+                        q: `Explain the significance of ${topic} with suitable examples.`,
+                        answer:
+                            `${topic} is significant because it provides knowledge and methods that can be applied to academic and practical problems. For example, students can use the concepts to analyze a problem, select an appropriate method, and evaluate the result. Practical examples demonstrate the usefulness of the topic and make difficult theoretical ideas easier to understand.`,
+                        explanation:
+                            `Use examples to demonstrate the practical value of the topic rather than simply listing definitions.`
+                    }
+
+                ]
+
+            };
+
+
+            let questions =
+                templates[type].slice(0, count);
+
+
+            /* Adjust question wording according to difficulty */
+
+            if (difficulty === "hard") {
+
+                questions = questions.map((item, index) => {
+
+                    if (type === "mcq") {
+
+                        item.q =
+                            "Advanced: " +
+                            item.q.replace(
+                                "?",
+                                " considering its practical application?"
+                            );
+
+                    } else {
+
+                        item.q =
+                            "Analyze and explain: " +
+                            item.q;
+                    }
+
+                    return item;
+                });
+
+            }
+
+            if (difficulty === "easy") {
+
+                questions = questions.map(item => {
+
+                    item.q =
+                        item.q.replace(
+                            "Explain ",
+                            "Briefly explain "
+                        );
+
+                    return item;
+                });
+
+            }
+
+
+            /* If user asks for more than template count,
+               repeat with numbering variations */
+
+            const originalLength = questions.length;
+
+            while (questions.length < count) {
+
+                const source =
+                    templates[type][
+                        questions.length % originalLength
+                    ];
+
+                questions.push({
+                    ...source,
+                    q: source.q + ` (Practice Question ${questions.length + 1})`
+                });
+            }
+
+            return questions;
+        }
+
+
+        /* ================================
+           RENDER QUESTIONS
+        ================================= */
+
+        function renderQuestions(
+            questions,
+            type,
+            difficulty
+        ) {
+
+            const container =
+                document.getElementById(
+                    "questionsContainer"
+                );
+
+            container.innerHTML = "";
+
+            document.getElementById(
+                "emptyState"
+            ).classList.add("hidden");
+
+            document.getElementById(
+                "resultsSection"
+            ).classList.remove("hidden");
+
+            document.getElementById(
+                "resultInfo"
+            ).textContent =
+                `${questions.length} ${type.toUpperCase()} questions • ${capitalize(difficulty)} difficulty`;
+
+
+            if (type === "mcq") {
+
+                document.getElementById(
+                    "scorePanel"
+                ).classList.remove("hidden");
+
+            } else {
+
+                document.getElementById(
+                    "scorePanel"
+                ).classList.add("hidden");
+            }
+
+
+            questions.forEach((question, index) => {
+
+                const card =
+                    document.createElement("div");
+
+                card.className =
+                    "question-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden";
+
+
+                if (type === "mcq") {
+
+                    card.innerHTML =
+                        createMCQCard(
+                            question,
+                            index
+                        );
+
+                } else {
+
+                    card.innerHTML =
+                        createTextQuestionCard(
+                            question,
+                            index,
+                            type
+                        );
+                }
+
+
+                container.appendChild(card);
+            });
+
+
+            document.getElementById(
+                "resultsSection"
+            ).scrollIntoView({
+                behavior: "smooth",
+                block: "start"
+            });
+        }
+
+
+        /* ================================
+           MCQ CARD
+        ================================= */
+
+        function createMCQCard(question, index) {
+
+            return `
+
+                <div class="p-5 sm:p-6">
+
+                    <div class="flex items-start gap-4">
+
+                        <div class="flex-shrink-0 w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold text-sm">
+                            ${index + 1}
+                        </div>
+
+                        <div class="flex-1">
+
+                            <div class="flex flex-wrap items-center gap-2 mb-3">
+
+                                <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+                                    MCQ
+                                </span>
+
+                                <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+                                    Question ${index + 1}
+                                </span>
+
+                            </div>
+
+
+                            <h3 class="text-base sm:text-lg font-semibold leading-relaxed mb-5">
+                                ${escapeHTML(question.q)}
+                            </h3>
+
+
+                            <div class="space-y-3">
+
+                                ${question.options.map((option, optionIndex) => `
+
+                                    <button
+                                        class="option-btn w-full text-left p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 hover:border-indigo-400 dark:hover:border-indigo-500"
+                                        onclick="checkAnswer(
+                                            ${index},
+                                            ${optionIndex},
+                                            this
+                                        )">
+
+                                        <div class="flex items-center gap-3">
+
+                                            <span class="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center font-semibold text-sm">
+                                                ${String.fromCharCode(65 + optionIndex)}
+                                            </span>
+
+                                            <span class="text-sm leading-relaxed">
+                                                ${escapeHTML(option)}
+                                            </span>
+
+                                        </div>
+
+                                    </button>
+
+                                `).join("")}
+
+                            </div>
+
+
+                            <div
+                                id="feedback-${index}"
+                                class="hidden mt-4 p-4 rounded-xl feedback">
+
+                            </div>
+
+
+                            <div class="print-answer mt-4 p-4 bg-green-50 border border-green-200 rounded-xl">
+
+                                <p class="font-semibold text-green-800 text-sm">
+                                    Correct Answer:
+                                </p>
+
+                                <p class="text-green-700 text-sm mt-1">
+                                    ${escapeHTML(question.options[question.answer])}
+                                </p>
+
+                                <p class="text-green-700 text-sm mt-2">
+                                    ${escapeHTML(question.explanation)}
+                                </p>
+
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+
+        /* ================================
+           SHORT / LONG CARD
+        ================================= */
+
+        function createTextQuestionCard(
+            question,
+            index,
+            type
+        ) {
+
+            const label =
+                type === "short"
+                    ? "Short Question"
+                    : "Long Question";
+
+            return `
+
+                <div class="p-5 sm:p-6">
+
+                    <div class="flex items-start gap-4">
+
+                        <div class="flex-shrink-0 w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold text-sm">
+                            ${index + 1}
+                        </div>
+
+
+                        <div class="flex-1">
+
+                            <div class="flex flex-wrap items-center gap-2 mb-3">
+
+                                <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+                                    ${label}
+                                </span>
+
+                                <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+                                    Question ${index + 1}
+                                </span>
+
+                            </div>
+
+
+                            <h3 class="text-base sm:text-lg font-semibold leading-relaxed">
+                                ${escapeHTML(question.q)}
+                            </h3>
+
+
+                            <details class="mt-5 group">
+
+                                <summary class="cursor-pointer inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-sm font-semibold">
+                                    👁️ Show Answer
+                                </summary>
+
+
+                                <div class="mt-4 p-5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700">
+
+                                    <div class="mb-4">
+
+                                        <p class="text-xs uppercase tracking-wide font-bold text-indigo-600 dark:text-indigo-400 mb-2">
+                                            Answer
+                                        </p>
+
+                                        <p class="text-sm leading-7 text-slate-700 dark:text-slate-300">
+                                            ${escapeHTML(question.answer)}
+                                        </p>
+
+                                    </div>
+
+
+                                    <div class="pt-4 border-t border-slate-200 dark:border-slate-800">
+
+                                        <p class="text-xs uppercase tracking-wide font-bold text-purple-600 dark:text-purple-400 mb-2">
+                                            Explanation
+                                        </p>
+
+                                        <p class="text-sm leading-7 text-slate-600 dark:text-slate-400">
+                                            ${escapeHTML(question.explanation)}
+                                        </p>
+
+                                    </div>
+
+                                </div>
+
+                            </details>
+
+                        </div>
+                    </div>
+                </div>
+
+            `;
+        }
+
+
+        /* ================================
+           CHECK MCQ ANSWER
+        ================================= */
+
+        function checkAnswer(
+            questionIndex,
+            selectedIndex,
+            button
+        ) {
+
+            const question =
+                generatedQuestions[questionIndex];
+
+            const card =
+                button.closest(".question-card");
+
+            const buttons =
+                card.querySelectorAll(".option-btn");
+
+            const feedback =
+                document.getElementById(
+                    `feedback-${questionIndex}`
+                );
+
+
+            /* Prevent answering again */
+
+            if (
+                card.dataset.answered === "true"
+            ) {
+                return;
+            }
+
+            card.dataset.answered = "true";
+
+
+            buttons.forEach(btn => {
+                btn.disabled = true;
+            });
+
+
+            if (
+                selectedIndex === question.answer
+            ) {
+
+                button.classList.add(
+                    "correct-option"
+                );
+
+                feedback.className =
+                    "mt-4 p-4 rounded-xl feedback bg-green-50 dark:bg-green-500/10 border border-green-200 dark:border-green-900/50";
+
+                feedback.innerHTML = `
+
+                    <div class="flex gap-3">
+
+                        <span class="text-xl">✅</span>
+
+                        <div>
+                            <p class="font-semibold text-green-700 dark:text-green-400">
+                                Correct Answer!
+                            </p>
+
+                            <p class="text-sm text-green-700/80 dark:text-green-400/80 mt-1">
+                                ${escapeHTML(question.explanation)}
+                            </p>
+                        </div>
+
+                    </div>
+                `;
+
+                correctCount++;
+
+            } else {
+
+                button.classList.add(
+                    "wrong-option"
+                );
+
+                buttons[
+                    question.answer
+                ].classList.add(
+                    "correct-option"
+                );
+
+                feedback.className =
+                    "mt-4 p-4 rounded-xl feedback bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-900/50";
+
+                feedback.innerHTML = `
+
+                    <div class="flex gap-3">
+
+                        <span class="text-xl">❌</span>
+
+                        <div>
+
+                            <p class="font-semibold text-red-700 dark:text-red-400">
+                                Not quite!
+                            </p>
+
+                            <p class="text-sm text-red-700/80 dark:text-red-400/80 mt-1">
+                                The correct answer is
+                                <strong>
+                                    ${escapeHTML(question.options[question.answer])}
+                                </strong>.
+                            </p>
+
+                            <p class="text-sm text-red-700/80 dark:text-red-400/80 mt-1">
+                                ${escapeHTML(question.explanation)}
+                            </p>
+
+                        </div>
+
+                    </div>
+                `;
+            }
+
+
+            feedback.classList.remove("hidden");
+
+            updateScore();
+            updateStats();
+        }
+
+
+        /* ================================
+           SCORE
+        ================================= */
+
+        function updateScore() {
+
+            const total =
+                generatedQuestions.length;
+
+            const percentage =
+                total
+                    ? Math.round(
+                        (correctCount / total) * 100
+                    )
+                    : 0;
+
+
+            document.getElementById(
+                "scoreText"
+            ).textContent =
+                `${correctCount} / ${total} correct`;
+
+
+            document.getElementById(
+                "scorePercentage"
+            ).textContent =
+                `${percentage}%`;
+
+
+            document.getElementById(
+                "scoreBar"
+            ).style.width =
+                percentage + "%";
+        }
+
+
+        /* ================================
+           STATS
+        ================================= */
+
+        function updateStats() {
+
+            document.getElementById(
+                "totalQuestions"
+            ).textContent =
+                generatedQuestions.length;
+
+            document.getElementById(
+                "correctAnswers"
+            ).textContent =
+                correctCount;
+        }
+
+
+        /* ================================
+           COPY ALL
+        ================================= */
+
+        function copyAll() {
+
+            if (!generatedQuestions.length) {
+                return;
+            }
+
+            const type =
+                document.getElementById(
+                    "questionType"
+                ).value;
+
+            let output =
+                "EXAMPREP AI - PRACTICE QUESTIONS\n";
+
+            output +=
+                "====================================\n\n";
+
+
+            generatedQuestions.forEach(
+                (q, index) => {
+
+                    output +=
+                        `${index + 1}. ${q.q}\n\n`;
+
+                    if (type === "mcq") {
+
+                        q.options.forEach(
+                            (option, i) => {
+
+                                output +=
+                                    `   ${String.fromCharCode(65 + i)}. ${option}\n`;
+                            }
+                        );
+
+                        output +=
+                            `\n   Answer: ${q.options[q.answer]}\n`;
+
+                    } else {
+
+                        output +=
+                            `Answer: ${q.answer}\n`;
+                    }
+
+                    output +=
+                        `Explanation: ${q.explanation}\n\n`;
+
+                    output +=
+                        "------------------------------------\n\n";
+                }
+            );
+
+
+            navigator.clipboard.writeText(output)
+                .then(() => {
+
+                    const btn =
+                        event.currentTarget;
+
+                    const oldText =
+                        btn.innerHTML;
+
+                    btn.innerHTML =
+                        "✅ Copied!";
+
+                    setTimeout(() => {
+                        btn.innerHTML = oldText;
+                    }, 1500);
+
+                })
+                .catch(() => {
+
+                    alert(
+                        "Unable to copy automatically. Please use Print / PDF instead."
+                    );
+
+                });
+        }
+
+
+        /* ================================
+           HELPERS
+        ================================= */
+
+        function capitalize(text) {
+
+            return text.charAt(0).toUpperCase() +
+                text.slice(1);
+        }
+
+
+        function escapeHTML(text) {
+
+            return String(text)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+
+        /* ================================
+           INITIALIZATION
+        ================================= */
+
+        loadTheme();
+
+    </script>
+
+</body>
+</html>
